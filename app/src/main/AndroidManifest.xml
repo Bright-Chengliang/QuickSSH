@@ -68,6 +68,15 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <service
+            android:name=".service.AgentKeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Keeps QuickSSH Agent Bridge, built-in SSH server, and LAN mDNS discovery reachable in background" />
+        </service>
+
         <!-- 开机 / 应用更新后拉起常驻隧道；BOOT_COMPLETED 为受保护广播，只有系统能发送 -->
         <receiver
             android:name=".service.BootReceiver"

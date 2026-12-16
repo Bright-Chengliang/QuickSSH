@@ -22,6 +22,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 runCatching { TunnelForegroundService.startAutoStartTunnels(appContext) }
+                runCatching { AgentKeepAliveService.startIfEnabled(appContext) }
             } finally {
                 pending.finish()
             }

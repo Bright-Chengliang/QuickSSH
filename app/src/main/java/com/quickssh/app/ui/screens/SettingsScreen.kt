@@ -72,7 +72,9 @@ fun SettingsScreen(
     termuxSshPort: Int = AgentBridgeService.DEFAULT_TERMUX_SSH_PORT,
     agentBridgeState: AgentBridgeState = AgentBridgeState(),
     agentBridgeToken: String = "",
+    pcBridgeCard: @Composable () -> Unit = {},
     embeddedSshCard: @Composable () -> Unit = {},
+    privateKeyCard: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit,
     onAutoWrapChange: (Boolean) -> Unit,
     onPrivacyModeChange: (Boolean) -> Unit,
@@ -376,7 +378,11 @@ fun SettingsScreen(
                 }
             }
 
+            pcBridgeCard()
+
             embeddedSshCard()
+
+            privateKeyCard()
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

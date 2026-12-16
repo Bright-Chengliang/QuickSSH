@@ -93,13 +93,21 @@ import com.quickssh.app.service.TunnelForegroundService
 import com.quickssh.app.service.TunnelStatus
 import com.quickssh.app.service.terminalQuickUploadDirectory
 import com.quickssh.app.service.AgentBridgeService
+import com.quickssh.app.service.AgentKeepAliveService
 import com.quickssh.app.service.EmbeddedSshServer
 import com.quickssh.app.service.AgentBridgeState
+import com.quickssh.app.service.LanDiscoveryManager
+import com.quickssh.app.service.LanPairingManager
+import com.quickssh.app.service.LanPairingStatus
 import com.quickssh.app.ui.screens.ActiveSessionsScreen
 import com.quickssh.app.ui.screens.AppLanguage
 import com.quickssh.app.ui.screens.EditServerDialog
 import com.quickssh.app.ui.screens.EmbeddedSshSettingsCard
+import com.quickssh.app.ui.screens.LanPairingApprovalDialog
+import com.quickssh.app.ui.screens.LocalPrivateKeyFilePicker
 import com.quickssh.app.ui.screens.LocalQuickSshLanguage
+import com.quickssh.app.ui.screens.PcBridgeSettingsCard
+import com.quickssh.app.ui.screens.PrivateKeySettingsCard
 import com.quickssh.app.ui.screens.QuickSshBottomBar
 import com.quickssh.app.ui.screens.SettingsScreen
 import com.quickssh.app.ui.screens.SshAddScreen
@@ -435,6 +443,7 @@ class MainActivity : FragmentActivity() {
     private var onDownloadDirectoryPicked: ((Uri?) -> Unit)? = null
     private var onExportConfigsDestinationPicked: ((Uri?) -> Unit)? = null
     private var onImportConfigsFilePicked: ((Uri?) -> Unit)? = null
+    private var onPrivateKeyFilePicked: ((Uri?) -> Unit)? = null
 
     private val db by lazy { AppDatabase.getDatabase(this) }
     private val configsFlow by lazy {
@@ -490,6 +499,12 @@ class MainActivity : FragmentActivity() {
                 onImportConfigsFilePicked?.invoke(uri)
                 return
             }
+            REQUEST_PICK_PRIVATE_KEY -> {
+                val callback = onPrivateKeyFilePicked
+                onPrivateKeyFilePicked = null
+                callback?.invoke(uri)
+                return
+            }
         }
         super.onActivityResult(requestCode, resultCode, data)
     }
@@ -514,7 +529,10 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             QuickSshTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalQuickSshLanguage provides uiLanguage) {
+                CompositionLocalProvider(
+                    LocalQuickSshLanguage provides uiLanguage,
+                    LocalPrivateKeyFilePicker provides ::openPrivateKeyFilePicker
+                ) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -633,6 +651,10 @@ class MainActivity : FragmentActivity() {
         var embeddedSshPasswordAuth by remember { mutableStateOf(EmbeddedSshServer.isPasswordAuthEnabled(applicationContext)) }
         var embeddedSshAuthorizedKeys by remember { mutableStateOf(EmbeddedSshServer.readAuthorizedKeys(applicationContext)) }
         val embeddedSshState by EmbeddedSshServer.state.collectAsState()
+        var agentKeepAliveEnabled by remember { mutableStateOf(AgentKeepAliveService.isKeepAliveEnabled(applicationContext)) }
+        val agentKeepAliveRunning by AgentKeepAliveService.isRunning.collectAsState()
+        val lanDiscoveryState by LanDiscoveryManager.state.collectAsState()
+        val lanPairingState by LanPairingManager.state.collectAsState()
 
         androidx.compose.runtime.LaunchedEffect(embeddedSshEnabled, embeddedSshPort) {
             if (embeddedSshEnabled) {
@@ -640,6 +662,27 @@ class MainActivity : FragmentActivity() {
             } else {
                 EmbeddedSshServer.stop()
             }
+        }
+        androidx.compose.runtime.LaunchedEffect(agentKeepAliveRunning) {
+            agentKeepAliveEnabled = AgentKeepAliveService.isKeepAliveEnabled(applicationContext)
+        }
+        androidx.compose.runtime.LaunchedEffect(agentKeepAliveEnabled, agentBridgeEnabled, embeddedSshEnabled) {
+            if (agentKeepAliveEnabled && (agentBridgeEnabled || embeddedSshEnabled)) {
+                AgentKeepAliveService.start(applicationContext)
+            } else {
+                AgentKeepAliveService.stop(applicationContext)
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(
+            embeddedSshState.status,
+            embeddedSshState.port,
+            embeddedSshState.hostKeyFingerprint,
+            agentBridgeState.status,
+            agentBridgeState.bridgePort,
+            lanPairingState.status,
+            lanPairingState.port
+        ) {
+            LanDiscoveryManager.sync(applicationContext)
         }
         var downloadDirectoryUriText by remember {
             mutableStateOf(settings.getString(KEY_DOWNLOAD_DIRECTORY_URI, "").orEmpty())
@@ -2036,6 +2079,39 @@ class MainActivity : FragmentActivity() {
                     termuxSshPort = termuxSshPort,
                     agentBridgeState = agentBridgeState,
                     agentBridgeToken = agentBridgeToken,
+                    pcBridgeCard = {
+                        PcBridgeSettingsCard(
+                            language = uiLanguage,
+                            keepAliveEnabled = agentKeepAliveEnabled,
+                            keepAliveRunning = agentKeepAliveRunning,
+                            discoveryState = lanDiscoveryState,
+                            pairingState = lanPairingState,
+                            lanAddresses = remember(embeddedSshState.status, lanPairingState.status) {
+                                EmbeddedSshServer.lanAddresses()
+                            },
+                            onKeepAliveChange = { enabled ->
+                                agentKeepAliveEnabled = enabled
+                                AgentKeepAliveService.setKeepAliveEnabled(applicationContext, enabled)
+                                if (enabled) {
+                                    requestNotificationPermissionIfNeeded()
+                                    if (!agentBridgeEnabled) {
+                                        agentBridgeEnabled = true
+                                        settings.edit().putBoolean(KEY_AGENT_BRIDGE_ENABLED, true).apply()
+                                    }
+                                    if (!embeddedSshEnabled) {
+                                        embeddedSshEnabled = true
+                                        settings.edit().putBoolean(EmbeddedSshServer.PREFS_KEY_ENABLED, true).apply()
+                                    }
+                                }
+                            },
+                            onStartPairing = {
+                                LanPairingManager.startPairing(applicationContext)
+                            },
+                            onStopPairing = {
+                                LanPairingManager.stopPairing(applicationContext)
+                            }
+                        )
+                    },
                     embeddedSshCard = {
                         EmbeddedSshSettingsCard(
                             language = uiLanguage,
@@ -2084,6 +2160,9 @@ class MainActivity : FragmentActivity() {
                                 currentScreen = "TUNNELS"
                             }
                         )
+                    },
+                    privateKeyCard = {
+                        PrivateKeySettingsCard(language = uiLanguage)
                     },
                     bottomBar = {
                         QuickSshBottomBar(
@@ -3013,6 +3092,37 @@ class MainActivity : FragmentActivity() {
                 }
             )
         }
+        val pendingPairingRequest = lanPairingState.pendingRequest
+        if (lanPairingState.status == LanPairingStatus.PENDING_APPROVAL && pendingPairingRequest != null) {
+            LanPairingApprovalDialog(
+                language = uiLanguage,
+                request = pendingPairingRequest,
+                onApprove = {
+                    LanPairingManager.approvePending(
+                        context = applicationContext,
+                        requestId = pendingPairingRequest.requestId,
+                        onServersEnsured = { _, _, updatedKeys ->
+                            agentBridgeEnabled = true
+                            embeddedSshEnabled = true
+                            embeddedSshAuthorizedKeys = updatedKeys
+                            agentBridgeToken = AgentBridgeService.bridgeToken(applicationContext)
+                        }
+                    ).onFailure { error ->
+                        Toast.makeText(
+                            this@MainActivity,
+                            uiLanguage.text(
+                                "批准配对失败：${error.localizedMessage ?: error.javaClass.simpleName}",
+                                "Pairing approval failed: ${error.localizedMessage ?: error.javaClass.simpleName}"
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                },
+                onReject = {
+                    LanPairingManager.rejectPending(pendingPairingRequest.requestId)
+                }
+            )
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -3090,6 +3200,26 @@ class MainActivity : FragmentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, REQUEST_PICK_CONFIG_BACKUP)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openPrivateKeyFilePicker(onResult: (Uri?) -> Unit) {
+        onPrivateKeyFilePicked = onResult
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            startActivityForResult(intent, REQUEST_PICK_PRIVATE_KEY)
+        }.onFailure { err ->
+            onPrivateKeyFilePicked = null
+            Toast.makeText(
+                this,
+                uiLanguage.text("无法打开文件选择器：${err.message}", "Unable to open file picker: ${err.message}"),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     private fun formatBytes(bytes: Long): String {
@@ -3814,17 +3944,20 @@ class MainActivity : FragmentActivity() {
             unbindService(serviceConnection)
             isBound = false
         }
-        // While tunnels run (e.g. a resident reverse tunnel to the built-in SSH server) the tunnel foreground service
-        // keeps the process alive, and remote agents still need the SSH server and the Agent Bridge behind it.
+        // While tunnels or AgentKeepAliveService run, the foreground service keeps the process alive,
+        // and remote agents still need the SSH server, LAN discovery, and the Agent Bridge behind it.
         val tunnelsActive = TunnelForegroundService.tunnelStates.value.any {
             it.status == TunnelStatus.RUNNING || it.status == TunnelStatus.CONNECTING
         }
-        if (!tunnelsActive) {
+        val keepAliveActive = AgentKeepAliveService.isRunning.value
+        if (!tunnelsActive && !keepAliveActive) {
             AgentBridgeService.stop()
         }
         // Keep remote SSH sessions alive across rotation; the recreated activity re-requests the same port (a no-op).
-        if (!isChangingConfigurations && !tunnelsActive) {
+        if (!isChangingConfigurations && !tunnelsActive && !keepAliveActive) {
             EmbeddedSshServer.stop()
+            LanDiscoveryManager.stop()
+            LanPairingManager.stopPairing(applicationContext)
         }
         super.onDestroy()
     }
@@ -3862,6 +3995,7 @@ class MainActivity : FragmentActivity() {
         const val REQUEST_CREATE_CONFIG_BACKUP = 1104
         const val REQUEST_PICK_CONFIG_BACKUP = 1105
         const val REQUEST_POST_NOTIFICATIONS = 1106
+        const val REQUEST_PICK_PRIVATE_KEY = 1107
     }
 }
 

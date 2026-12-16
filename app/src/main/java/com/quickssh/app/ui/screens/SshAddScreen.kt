@@ -449,17 +449,16 @@ fun SshAddScreen(
                         singleLine = true
                     )
                 } else {
-                    OutlinedTextField(
-                        value = privateKey,
-                        onValueChange = { privateKey = it },
-                        label = { Text(if (isEditing || isCopyMode) "Private key (blank keeps saved key)" else "Private key") },
-                        placeholder = { Text("Paste OpenSSH private key") },
+                    PrivateKeyPickerSection(
+                        language = language,
+                        privateKey = privateKey,
+                        onPrivateKeyChange = { privateKey = it },
+                        hasSavedPrivateKey = hasSavedPrivateKey,
+                        isEditingOrCopy = isEditing || isCopyMode,
                         isError = privateKeyError,
-                        supportingText = { if (privateKeyError) Text("Private key is required for key authentication") },
-                        minLines = 4,
                         enabled = !lockedServerFields,
-                        colors = lockedFieldColors,
-                        modifier = Modifier.fillMaxWidth()
+                        fieldColors = lockedFieldColors,
+                        minLines = 4
                     )
                 }
             }

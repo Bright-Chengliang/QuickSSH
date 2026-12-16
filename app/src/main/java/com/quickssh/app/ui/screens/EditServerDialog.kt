@@ -237,23 +237,15 @@ fun EditServerDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    OutlinedTextField(
-                        value = privateKey,
-                        onValueChange = { privateKey = it },
-                        label = {
-                            Text(
-                                if (hasSavedPrivateKey) {
-                                    language.text("私钥（留空保持已保存私钥）", "Private key (blank keeps saved)")
-                                } else {
-                                    language.text("私钥", "Private key")
-                                }
-                            )
-                        },
-                        placeholder = { Text("Paste OpenSSH private key") },
+                    PrivateKeyPickerSection(
+                        language = language,
+                        privateKey = privateKey,
+                        onPrivateKeyChange = { privateKey = it },
+                        hasSavedPrivateKey = hasSavedPrivateKey,
+                        isEditingOrCopy = true,
                         isError = privateKeyError,
-                        supportingText = { if (privateKeyError) Text(language.text("请输入私钥", "Private key is required")) },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        enabled = true,
+                        minLines = 3
                     )
                 }
 
