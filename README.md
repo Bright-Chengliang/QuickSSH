@@ -4,13 +4,13 @@
 
 [![Android](https://img.shields.io/badge/Android-API%2026%2B-3DDC84?logo=android&logoColor=white)](app/src/main/AndroidManifest.xml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.22-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 [English README](README.en.md)
 
 QuickSSH 是一款面向 Android 的终端工作台与 SSH 客户端，将本地 Shell、远程服务器配置、多工作区、Termux 终端引擎、文件传输和 SSH 隧道整合在一个应用中。它使用 Jetpack Compose 构建界面，通过 Termux 内核与 SSHJ 建立本地与远程会话，并用 Android Keystore 加密保存在设备本地的密码和私钥。
 
-Developed by [Bright-Chengliang](https://github.com/Bright-Chengliang) · © 2026 Chengliang Liu · [MIT License](LICENSE)
+Developed by [Bright-Chengliang](https://github.com/Bright-Chengliang) · © 2026 Chengliang Liu · [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
 
 ## 项目定位
 
@@ -204,7 +204,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## License
 
-本项目使用 [MIT License](LICENSE)，版权归 Chengliang Liu 所有。
+本项目使用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)，版权归 Chengliang Liu 所有。
 
 ## Author
 
