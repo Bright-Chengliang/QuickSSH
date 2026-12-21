@@ -6,7 +6,7 @@
 
 [![Android](https://img.shields.io/badge/Android-API%2026%2B-3DDC84?logo=android&logoColor=white)](app/src/main/AndroidManifest.xml)
 [![Kotlin](https://img.shields.io/badge/Kotlin-1.9.22-7F52FF?logo=kotlin&logoColor=white)](gradle/libs.versions.toml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 QuickSSH is a native Android terminal workspace and SSH client built around real development workflows: local shell environments, persistent SSH sessions, multi-workspace profiles, Termux terminal engine, SFTP file operations, and access to private services through SSH tunnels. It uses Jetpack Compose for the UI, Termux kernel and SSHJ for local and remote sessions, Room for local persistence, and Android Keystore for credential protection.
 
@@ -166,4 +166,4 @@ No real server addresses, accounts, passwords, private keys, or local machine pa
 
 ## License
 
-MIT License. Copyright (c) 2026 Chengliang Liu. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MIT + NO CLAUDE License (MITNC-1.0). Copyright (c) 2026 Chengliang Liu. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
